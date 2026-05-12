@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Mate-King</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f0f4ff; --card: #fff;
+    --primary: #4f6ef7; --primary-dark: #3a57d4;
+    --success: #22c55e; --danger: #ef4444;
+    --text: #1e293b; --muted: #64748b;
+    --radius: 18px; --shadow: 0 4px 24px rgba(79,110,247,.13);
+  }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; min-height: -webkit-fill-available;
+    display: flex; align-items: center; justify-content: center; padding: 10px;
+  }
+  .screen { display: none; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  .card {
+    background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 20px 16px; width: 100%; max-width: 400px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  h1 { font-size: 1.9rem; font-weight: 900; color: var(--primary); letter-spacing: -1px; }
+  h2 { font-size: 1.05rem; font-weight: 700; }
+
+  .mode-toggle { display:flex; width:100%; border-radius:10px; overflow:hidden; border:2px solid var(--primary); }
+  .mode-toggle button {
+    flex:1; padding:10px 4px; border:none; background:#fff;
+    font-size:.82rem; font-weight:700; cursor:pointer; color:var(--primary);
+    transition:background .15s,color .15s; -webkit-tap-highlight-color:transparent;
+    border-right:1.5px solid var(--primary);
+  }
+  .mode-toggle button:last-child { border-right:none; }
+  .mode-toggle button.active { background:var(--primary); color:#fff; }
+  .mode-desc { font-size:.8rem; color:var(--muted); text-align:center; min-height:28px; line-height:1.4; }
+
+  /* OP GRID — 2 cols normally, alap gets special 3-cell layout */
+  .op-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; width:100%; }
+  .op-btn {
+    padding:13px 8px; border:2.5px solid #e2e8f0; border-radius:12px;
+    background:#f8fafc; font-size:1rem; font-weight:600; cursor:pointer; color:var(--text);
+    transition:border-color .15s,background .15s,color .15s; -webkit-tap-highlight-color:transparent;
+  }
+  .op-btn:hover { border-color:var(--primary); background:#eef1ff; }
+  .op-btn.selected { border-color:var(--primary); background:var(--primary); color:#fff; }
+  .op-btn:disabled { opacity:.32; cursor:not-allowed; border-color:#e2e8f0; background:#f8fafc; color:var(--text); }
+  /* vegyes button spans full width on its own row */
+  .op-btn-mixed { grid-column:1/-1; background:#f0f4ff; border-color:#c7d4fc; }
+  .op-btn-mixed.selected { background:var(--primary); border-color:var(--primary); color:#fff; }
+
+  .table-picker { display:none; flex-direction:column; align-items:center; gap:8px; width:100%; }
+  .table-picker.visible { display:flex; }
+  .table-picker label { font-size:.88rem; color:var(--muted); font-weight:600; }
+  .num-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; width:100%; }
+  .num-btn {
+    padding:10px 0; border:2px solid #e2e8f0; border-radius:10px;
+    background:#f8fafc; font-size:1rem; font-weight:700; cursor:pointer; color:var(--text);
+    transition:border-color .15s,background .15s,color .15s; -webkit-tap-highlight-color:transparent;
+  }
+  .num-btn:hover { border-color:var(--primary); background:#eef1ff; }
+  .num-btn.selected { border-color:var(--primary); background:var(--primary); color:#fff; }
+
+  .sound-row { display:flex; align-items:center; gap:10px; width:100%; justify-content:center; }
+  .sound-row label { font-size:.85rem; color:var(--muted); font-weight:600; cursor:pointer; }
+  .toggle-switch { position:relative; width:44px; height:24px; }
+  .toggle-switch input { opacity:0; width:0; height:0; }
+  .toggle-track {
+    position:absolute; inset:0; background:#e2e8f0; border-radius:99px; cursor:pointer; transition:background .2s;
+  }
+  .toggle-track::after {
+    content:''; position:absolute; left:3px; top:3px; width:18px; height:18px;
+    background:#fff; border-radius:50%; transition:transform .2s; box-shadow:0 1px 4px rgba(0,0,0,.2);
+  }
+  .toggle-switch input:checked + .toggle-track { background:var(--primary); }
+  .toggle-switch input:checked + .toggle-track::after { transform:translateX(20px); }
+
+  .btn-main {
+    width:100%; padding:15px; background:var(--primary); color:#fff;
+    border:none; border-radius:12px; font-size:1.1rem; font-weight:700;
+    cursor:pointer; transition:background .15s,transform .1s; -webkit-tap-highlight-color:transparent;
+  }
+  .btn-main:hover { background:var(--primary-dark); }
+  .btn-main:active { transform:scale(.97); }
+  .btn-main:disabled { background:#c7d0f0; cursor:not-allowed; }
+
+  /* DRILL */
+  .drill-top { width:100%; display:flex; flex-direction:column; gap:5px; }
+  .drill-top-row { display:flex; justify-content:space-between; align-items:center; }
+  .progress-bar-wrap { width:100%; background:#e2e8f0; border-radius:99px; height:7px; overflow:hidden; }
+  .progress-bar-fill { height:100%; background:var(--primary); border-radius:99px; transition:width .35s ease; }
+  .progress-label { font-size:.82rem; color:var(--muted); font-weight:600; }
+  .diff-badge { font-size:.7rem; font-weight:700; padding:3px 9px; border-radius:99px; min-width:10px; }
+  .diff-badge.easy   { background:#dcfce7; color:#15803d; }
+  .diff-badge.medium { background:#fef9c3; color:#854d0e; }
+  .diff-badge.hard   { background:#fee2e2; color:#b91c1c; }
+
+  .streak-bar { min-height:22px; font-size:.82rem; font-weight:700; color:#f97316; text-align:center; }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  .problem {
+    font-size:2.8rem; font-weight:900; letter-spacing:-1px; color:var(--text);
+    text-align:center; line-height:1.1; min-height:58px;
+    display:flex; align-items:center; justify-content:center;
+    animation:fadeIn .18s ease;
+  }
+  .attempts-dots { display:flex; gap:8px; justify-content:center; }
+  .dot { width:12px; height:12px; border-radius:50%; background:#e2e8f0; transition:background .2s; }
+  .dot.used { background:var(--danger); }
+  .dot.correct { background:var(--success); }
+
+  #answerInput {
+    width:100%; padding:16px 18px; font-size:2rem; font-weight:700;
+    border:2.5px solid #e2e8f0; border-radius:12px;
+    outline:none; text-align:center; color:var(--text); background:#f8fafc;
+    -webkit-appearance:none; min-height:66px; display:block;
+    transition:border-color .15s,background .15s;
+  }
+  #answerInput.correct { border-color:var(--success); background:#f0fdf4; }
+  #answerInput.wrong   { border-color:var(--danger);  background:#fff1f1; }
+
+  .feedback-text {
+    width:100%; min-height:24px; font-size:.88rem; font-weight:600; color:var(--muted);
+    text-align:center; border-radius:10px; padding:4px 10px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .feedback-text.reveal { background:#f1f5f9; }
+
+  .numpad { display:grid; grid-template-columns:repeat(3,1fr); gap:7px; width:100%; }
+  .numpad button {
+    padding:15px 0; font-size:1.35rem; font-weight:700;
+    border:2px solid #e2e8f0; border-radius:12px; background:#f8fafc; color:var(--text);
+    cursor:pointer; transition:background .1s,border-color .1s;
+    -webkit-tap-highlight-color:transparent; user-select:none;
+  }
+  .numpad button:active { background:#e0e7ff; border-color:var(--primary); }
+  .numpad .btn-zero { grid-column:span 2; }
+  .numpad .btn-del  { background:#fff0f0; color:var(--danger); border-color:#fecaca; }
+  .numpad .btn-del:active { background:#fee2e2; }
+
+  .btn-stop {
+    width:100%; padding:10px; background:transparent; color:var(--muted);
+    border:2px solid #e2e8f0; border-radius:12px; font-size:.88rem; font-weight:700;
+    cursor:pointer; transition:border-color .15s,color .15s; -webkit-tap-highlight-color:transparent;
+  }
+  .btn-stop:hover { border-color:var(--danger); color:var(--danger); }
+
+  /* ── RESULTS ── */
+  .score-big   { font-size:3.5rem; font-weight:900; color:var(--primary); line-height:1; }
+  .score-label { font-size:1rem; color:var(--muted); font-weight:600; text-align:center; }
+  .result-meta { font-size:.82rem; color:var(--muted); text-align:center; }
+  .retry-list  { width:100%; background:#fff8f0; border-radius:12px; padding:12px 14px; border:1.5px solid #fed7aa; }
+  .retry-list p { font-size:.82rem; font-weight:700; color:#c2410c; margin-bottom:6px; }
+  .retry-items  { display:flex; flex-wrap:wrap; gap:6px; }
+  .retry-items span {
+    background:#fff; border:1.5px solid #fdba74; border-radius:8px;
+    padding:3px 9px; font-size:.82rem; font-weight:700; color:#9a3412;
+  }
+
+  /* ── END ANIMATION OVERLAY ── */
+  #endOverlay {
+    display:none; position:fixed; inset:0; z-index:999;
+    flex-direction:column; align-items:center; justify-content:center;
+    background:rgba(240,244,255,.92); gap:10px;
+    animation:fadeIn .3s ease;
+  }
+  #endOverlay.show { display:flex; }
+  .end-emoji { font-size:5rem; line-height:1; }
+  .end-title { font-size:1.6rem; font-weight:900; color:var(--text); text-align:center; padding:0 20px; }
+  .end-sub   { font-size:1rem; font-weight:600; color:var(--muted); text-align:center; padding:0 24px; }
+
+  /* trophy bounce */
+  @keyframes trophyBounce {
+    0%,100%{transform:translateY(0) rotate(0deg)}
+    20%{transform:translateY(-30px) rotate(-8deg)}
+    40%{transform:translateY(-50px) rotate(6deg)}
+    60%{transform:translateY(-25px) rotate(-4deg)}
+    80%{transform:translateY(-40px) rotate(3deg)}
+  }
+  .anim-trophy { animation:trophyBounce 1.2s ease infinite; display:inline-block; }
+
+  /* podium rise */
+  @keyframes podRise { from{transform:scaleY(0)} to{transform:scaleY(1)} }
+  .podium { display:flex; align-items:flex-end; gap:6px; height:80px; }
+  .pod {
+    width:38px; border-radius:6px 6px 0 0; transform-origin:bottom;
+    animation:podRise .5s ease forwards;
+  }
+  .pod1 { height:80px; background:#fbbf24; animation-delay:.1s; }
+  .pod2 { height:55px; background:#9ca3af; animation-delay:.25s; }
+  .pod3 { height:38px; background:#cd7c3a; animation-delay:.4s; }
+  .pod-labels { display:flex; gap:6px; font-size:.75rem; font-weight:700; color:var(--muted); }
+  .pod-labels span { width:38px; text-align:center; }
+
+  /* hurdles run */
+  @keyframes runAcross { from{transform:translateX(-80px)} to{transform:translateX(320px)} }
+  @keyframes hurdleJump {
+    0%,40%,100%{transform:translateY(0)}
+    50%{transform:translateY(-28px)}
+    60%{transform:translateY(0)}
+  }
+  .hurdle-scene { position:relative; width:280px; height:70px; overflow:hidden; }
+  .runner { position:absolute; bottom:14px; left:0; font-size:2rem; animation:runAcross 1.8s linear infinite, hurdleJump 0.9s ease-in-out infinite; }
+  .hurdle {
+    position:absolute; bottom:14px; width:10px; border-radius:3px;
+    background:#ef4444; height:24px;
+  }
+  .hurdle::after { content:''; position:absolute; top:-5px; left:-8px; right:-8px; height:5px; background:#ef4444; border-radius:2px; }
+  .ground { position:absolute; bottom:10px; left:0; right:0; height:3px; background:#94a3b8; border-radius:2px; }
+
+  /* confetti */
+  @keyframes confettiFall {
+    0%{transform:translateY(-20px) rotate(0deg); opacity:1}
+    100%{transform:translateY(160px) rotate(360deg); opacity:0}
+  }
+  .confetti-wrap { position:absolute; top:0; left:0; right:0; height:160px; pointer-events:none; overflow:hidden; }
+  .confetti-piece {
+    position:absolute; width:8px; height:8px; border-radius:2px;
+    animation:confettiFall 1.2s ease-in infinite;
+  }
+</style>
+</head>
+<body>
+
+<!-- END ANIMATION OVERLAY -->
+<div id="endOverlay">
+  <div class="confetti-wrap" id="confettiWrap"></div>
+  <div id="endAnim"></div>
+  <div class="end-title" id="endTitle"></div>
+  <div class="end-sub"   id="endSub"></div>
+  <button class="btn-main" style="max-width:280px;margin-top:8px" id="endBtn">Tovább →</button>
+</div>
+
+<!-- SETUP -->
+<div id="setupScreen" class="screen active">
+  <div class="card">
+    <h1>👑 Mate-King</h1>
+    <div class="mode-toggle">
+      <button id="btnAlap"   onclick="setMode('alap')"  >🌱 Alap</button>
+      <button id="btnHaladó" onclick="setMode('haladó')" class="active">📈 Haladó</button>
+      <button id="btnErős"   onclick="setMode('erős')"  >🔥 Erős</button>
+    </div>
+    <div class="mode-desc" id="modeDesc"></div>
+    <h2>Mit szeretnél gyakorolni?</h2>
+    <div class="op-grid" id="opGrid">
+      <button class="op-btn" data-op="add">➕ Összeadás</button>
+      <button class="op-btn" data-op="sub">➖ Kivonás</button>
+      <button class="op-btn" data-op="mul">✖️ Szorzás</button>
+      <button class="op-btn" data-op="div">➗ Osztás</button>
+      <button class="op-btn" style="grid-column:1/-1" data-op="table">📋 Szorzótábla</button>
+    </div>
+    <div class="table-picker" id="tablePicker">
+      <label>Melyik szorzótáblát?</label>
+      <div class="num-grid" id="numGrid"></div>
+    </div>
+    <div class="sound-row">
+      <label for="soundToggle">🔊 Hang</label>
+      <label class="toggle-switch">
+        <input type="checkbox" id="soundToggle" checked>
+        <span class="toggle-track"></span>
+      </label>
+    </div>
+    <button class="btn-main" id="startBtn" disabled>Kezdés</button>
+  </div>
+</div>
+
+<!-- DRILL -->
+<div id="drillScreen" class="screen">
+  <div class="card">
+    <div class="drill-top">
+      <div class="drill-top-row">
+        <span class="diff-badge" id="diffBadge"></span>
+        <span class="progress-label" id="progressLabel">1 / 15</span>
+      </div>
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="progressBar" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="streak-bar" id="streakBar"></div>
+    <div class="problem" id="problem">–</div>
+    <div class="attempts-dots">
+      <div class="dot" id="d0"></div><div class="dot" id="d1"></div><div class="dot" id="d2"></div>
+    </div>
+    <input type="text" id="answerInput" placeholder="?" readonly inputmode="none" autocomplete="off">
+    <div class="feedback-text" id="feedbackText"></div>
+    <div class="numpad">
+      <button onclick="padPress('7')">7</button>
+      <button onclick="padPress('8')">8</button>
+      <button onclick="padPress('9')">9</button>
+      <button onclick="padPress('4')">4</button>
+      <button onclick="padPress('5')">5</button>
+      <button onclick="padPress('6')">6</button>
+      <button onclick="padPress('1')">1</button>
+      <button onclick="padPress('2')">2</button>
+      <button onclick="padPress('3')">3</button>
+      <button class="btn-zero" onclick="padPress('0')">0</button>
+      <button class="btn-del"  onclick="padDel()">⌫</button>
+    </div>
+    <button class="btn-stop" id="stopBtn">⏹ Vissza a menübe</button>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="resultsScreen" class="screen">
+  <div class="card">
+    <h1>🏁 Kész!</h1>
+    <div class="score-big"   id="scoreBig"></div>
+    <div class="score-label" id="scoreLabel"></div>
+    <div class="result-meta" id="resultMeta"></div>
+    <div class="retry-list"  id="retryList" style="display:none">
+      <p>🔁 Érdemes még gyakorolni:</p>
+      <div class="retry-items" id="retryItems"></div>
+    </div>
+    <button class="btn-main" id="restartBtn">Újra</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const TOTAL = 15;
+  const MODE_DESC = {
+    alap:   'Összeadás, kivonás és szorzótábla — max. 20',
+    haladó: '5 könnyű (≤20) → 5 közepes (≤50) → 5 nehéz (≤100)',
+    erős:   'Vegyesen, számok 100–200 között'
+  };
+
+  let mode='haladó', op=null, tableNum=null;
+  let questions=[], qIndex=0, attempt=0;
+  let firstAttemptCorrect=0, locked=false, currentInput='';
+  let streak=0, hardQuestions=[];
+
+  // ── SOUND ────────────────────────────────────────────
+  let audioCtx=null;
+  function getCtx() { if(!audioCtx) audioCtx=new(window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+  function soundOn() { return document.getElementById('soundToggle').checked; }
+  function playTone(freq,type,dur,gain,delay=0) {
+    if(!soundOn()) return;
+    try {
+      const ctx=getCtx(), osc=ctx.createOscillator(), g=ctx.createGain();
+      osc.connect(g); g.connect(ctx.destination);
+      osc.type=type; osc.frequency.value=freq;
+      g.gain.setValueAtTime(gain, ctx.currentTime+delay);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime+delay+dur);
+      osc.start(ctx.currentTime+delay); osc.stop(ctx.currentTime+delay+dur+0.05);
+    } catch(e){}
+  }
+  function playTap()     { playTone(900,'sine',0.04,0.12); }
+  function playCorrect() { playTone(523,'sine',0.15,0.3); playTone(659,'sine',0.2,0.3,0.12); }
+  function playWrong()   { playTone(200,'square',0.1,0.15); }
+  function playFanfare() {
+    // short triumphant 4-note sequence for perfect score
+    [[523,.0],[659,.12],[784,.24],[1047,.38]].forEach(([f,d])=>playTone(f,'sine',0.25,0.35,d));
+  }
+  function vibe(ms) { try{ navigator.vibrate&&navigator.vibrate(ms); }catch(e){} }
+
+  // ── PAIR GENERATORS ─────────────────────────────────
+  function ri(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+  function addPairs(max){const o=[];for(let a=1;a<=max-1;a++)for(let b=1;b<=max-a;b++)o.push({q:`${a} + ${b} = ?`,ans:a+b});return o;}
+  function subPairs(max){const o=[];for(let a=2;a<=max;a++)for(let b=1;b<a;b++)o.push({q:`${a} − ${b} = ?`,ans:a-b});return o;}
+  function addPairsInRange(mn,mx,mo=1){const o=[];for(let a=mo;a<=mx-mo;a++)for(let b=mo;b<=mx-a;b++){const r=a+b;if(r>mn&&r<=mx)o.push({q:`${a} + ${b} = ?`,ans:r});}return o;}
+  function subPairsInRange(mn,mx,mo=1){const o=[];for(let a=mn+1;a<=mx;a++)for(let b=mo;b<a&&a-b<=mx;b++){const r=a-b;if(r>mn&&r<=mx)o.push({q:`${a} − ${b} = ?`,ans:r});}return o;}
+  function mulPairsInRange(mn,mx){const o=[];for(let a=2;a<=12;a++)for(let b=2;b<=12;b++){const r=a*b;if(r>mn&&r<=mx)o.push({q:`${a} × ${b} = ?`,ans:r});}return o;}
+  function divPairsInRange(mn,mx){const o=[];for(let d=2;d<=12;d++)for(let q=2;q<=12;q++){const dv=d*q;if(dv>mn&&dv<=mx)o.push({q:`${dv} ÷ ${d} = ?`,ans:q});}return o;}
+
+  function pickFrom(all,count){
+    if(!all.length)return[];
+    const AW=3,pool=[],ra=[],uq=new Set();
+    let s=0;
+    while(pool.length<count&&s++<30000){
+      const it=all[ri(0,all.length-1)];
+      if(uq.has(it.q))continue;
+      if(ra.slice(-AW).includes(it.ans))continue;
+      pool.push(it);ra.push(it.ans);uq.add(it.q);
+    }
+    let s2=0;
+    while(pool.length<count&&s2++<10000){
+      const it=all[ri(0,all.length-1)];
+      if(!uq.has(it.q)){pool.push(it);uq.add(it.q);}
+    }
+    return pool;
+  }
+
+  // ── GENERATE ─────────────────────────────────────────
+  function generateQuestions(){
+    questions=[];
+    if(op==='table'){
+      for(let i=2;i<=10;i++)questions.push({q:`${tableNum} × ${i} = ?`,ans:tableNum*i,diff:'table'});
+      for(let i=10;i>=3;i--)questions.push({q:`${tableNum} × ${i} = ?`,ans:tableNum*i,diff:'table'});
+      return;
+    }
+    if(mode==='alap'){
+      let pool;
+      if(op==='add')      pool=addPairs(19);
+      else if(op==='sub') pool=subPairs(19);
+      else                pool=[...addPairs(19),...subPairs(19)]; // mixed
+      questions=pickFrom(pool,TOTAL).map(x=>({...x,diff:'easy'}));
+      return;
+    }
+    if(mode==='haladó'){
+      let eP,mP,hP;
+      if(op==='add'){eP=addPairsInRange(0,20);mP=addPairsInRange(20,50);hP=addPairsInRange(50,100,10);}
+      else if(op==='sub'){eP=subPairsInRange(0,20);mP=subPairsInRange(20,50);hP=subPairsInRange(50,100,10);}
+      else if(op==='mul'){eP=mulPairsInRange(0,20);mP=mulPairsInRange(20,50);hP=mulPairsInRange(50,100);}
+      else{eP=divPairsInRange(0,20);mP=divPairsInRange(20,50);hP=divPairsInRange(50,100);}
+      questions=[...pickFrom(eP,5).map(x=>({...x,diff:'easy'})),
+                 ...pickFrom(mP,5).map(x=>({...x,diff:'medium'})),
+                 ...pickFrom(hP,5).map(x=>({...x,diff:'hard'}))];
+      return;
+    }
+    if(mode==='erős'){
+      let pool;
+      if(op==='add')      pool=addPairsInRange(100,200,10);
+      else if(op==='sub') pool=subPairsInRange(100,200,10);
+      else if(op==='mul') pool=mulPairsInRange(100,200);
+      else                pool=divPairsInRange(50,144);
+      questions=pickFrom(pool,TOTAL).map(x=>({...x,diff:'hard'}));
+    }
+  }
+
+  // ── NUMPAD ───────────────────────────────────────────
+  window.padPress=function(digit){
+    if(locked)return;
+    if(currentInput.length>=4)return;
+    playTap(); vibe(18);
+    currentInput+=digit;
+    document.getElementById('answerInput').value=currentInput;
+    if(currentInput.length>=String(questions[qIndex].ans).length)setTimeout(checkAnswer,30);
+  };
+  window.padDel=function(){
+    if(locked)return;
+    playTap(); vibe(12);
+    currentInput=currentInput.slice(0,-1);
+    document.getElementById('answerInput').value=currentInput;
+  };
+  document.addEventListener('keydown',e=>{
+    if(!document.getElementById('drillScreen').classList.contains('active'))return;
+    if(locked)return;
+    if(e.key>='0'&&e.key<='9'){padPress(e.key);return;}
+    if(e.key==='Backspace'){padDel();return;}
+    if(e.key==='Enter')checkAnswer();
+  });
+
+  // ── SETUP UI ─────────────────────────────────────────
+  window.setMode=function(m){
+    mode=m;
+    document.getElementById('btnAlap')  .classList.toggle('active',m==='alap');
+    document.getElementById('btnHaladó').classList.toggle('active',m==='haladó');
+    document.getElementById('btnErős')  .classList.toggle('active',m==='erős');
+    document.getElementById('modeDesc').textContent=MODE_DESC[m];
+    rebuildOpGrid(m);
+    document.getElementById('tablePicker').classList.remove('visible');
+    tableNum=null;
+    updateStartBtn();
+  };
+
+  function rebuildOpGrid(m){
+    const grid=document.getElementById('opGrid');
+    grid.innerHTML='';
+    op=null;
+    if(m==='alap'){
+      // Összeadás, Kivonás, Vegyes (full width), Szorzótábla (full width)
+      [
+        {o:'add', label:'➕ Összeadás', cls:''},
+        {o:'sub', label:'➖ Kivonás',   cls:''},
+        {o:'mixed', label:'➕➖ Vegyes', cls:'op-btn-mixed', full:true},
+        {o:'table', label:'📋 Szorzótábla', cls:'', full:true},
+      ].forEach(({o,label,cls,full})=>{
+        const b=document.createElement('button');
+        b.className='op-btn '+(cls||'');
+        if(full)b.style.gridColumn='1/-1';
+        b.dataset.op=o; b.textContent=label;
+        b.addEventListener('click',()=>opClick(b));
+        grid.appendChild(b);
+      });
+    } else {
+      // Haladó / Erős: add, sub, mul, div — no table
+      [
+        {o:'add',label:'➕ Összeadás'},
+        {o:'sub',label:'➖ Kivonás'},
+        {o:'mul',label:'✖️ Szorzás'},
+        {o:'div',label:'➗ Osztás'},
+      ].forEach(({o,label})=>{
+        const b=document.createElement('button');
+        b.className='op-btn'; b.dataset.op=o; b.textContent=label;
+        b.addEventListener('click',()=>opClick(b));
+        grid.appendChild(b);
+      });
+    }
+  }
+
+  function opClick(btn){
+    document.querySelectorAll('.op-btn').forEach(x=>x.classList.remove('selected'));
+    btn.classList.add('selected');
+    op=btn.dataset.op;
+    const tp=document.getElementById('tablePicker');
+    if(op==='table'){ tp.classList.add('visible'); tableNum=null; document.querySelectorAll('.num-btn').forEach(x=>x.classList.remove('selected')); }
+    else{ tp.classList.remove('visible'); tableNum=null; }
+    updateStartBtn();
+  }
+
+  const numGrid=document.getElementById('numGrid');
+  for(let n=2;n<=10;n++){
+    const b=document.createElement('button');
+    b.className='num-btn'; b.textContent=n; b.dataset.n=n;
+    b.addEventListener('click',()=>{ document.querySelectorAll('.num-btn').forEach(x=>x.classList.remove('selected')); b.classList.add('selected'); tableNum=n; updateStartBtn(); });
+    numGrid.appendChild(b);
+  }
+  function updateStartBtn(){ document.getElementById('startBtn').disabled=!op||(op==='table'&&!tableNum); }
+  document.getElementById('startBtn').addEventListener('click',startSession);
+  setMode('haladó');
+
+  // ── SESSION ──────────────────────────────────────────
+  function startSession(){
+    generateQuestions();
+    qIndex=0;firstAttemptCorrect=0;streak=0;hardQuestions=[];
+    showScreen('drillScreen'); loadQuestion();
+  }
+
+  function loadQuestion(){
+    attempt=0;locked=false;currentInput='';
+    const inp=document.getElementById('answerInput');
+    inp.value=''; inp.className='';
+    document.getElementById('feedbackText').textContent='';
+    document.getElementById('feedbackText').className='feedback-text';
+    for(let i=0;i<3;i++)document.getElementById('d'+i).className='dot';
+    const q=questions[qIndex],total=questions.length;
+    document.getElementById('progressLabel').textContent=`${qIndex+1} / ${total}`;
+    document.getElementById('progressBar').style.width=`${(qIndex/total)*100}%`;
+    const prob=document.getElementById('problem');
+    prob.style.animation='none'; void prob.offsetWidth; prob.style.animation='';
+    prob.textContent=q.q;
+    const badge=document.getElementById('diffBadge');
+    if(q.diff==='table'){badge.textContent='';badge.className='diff-badge';}
+    else{const lbl={easy:'🟢 Könnyű',medium:'🟡 Közepes',hard:'🔴 Nehéz'};badge.textContent=lbl[q.diff]||'';badge.className='diff-badge '+(q.diff||'hard');}
+    document.getElementById('streakBar').textContent=streak>=3?`🔥 ${streak} egymás után!`:'';
+  }
+
+  // ── CHECK ────────────────────────────────────────────
+  function checkAnswer(){
+    if(locked||!currentInput)return;
+    const given=parseInt(currentInput,10),correct=questions[qIndex].ans;
+    if(currentInput.length<String(correct).length)return;
+    const inp=document.getElementById('answerInput');
+    if(given===correct){
+      if(attempt===0)firstAttemptCorrect++;
+      markDot(attempt,'correct');
+      inp.classList.add('correct');
+      playCorrect(); vibe([40,30,40]);
+      streak++;
+      document.getElementById('streakBar').textContent=streak>=3?`🔥 ${streak} egymás után!`:'';
+      lockAndAdvance(800);
+    } else {
+      markDot(attempt,'used');
+      inp.classList.add('wrong');
+      playWrong(); vibe(180);
+      streak=0;
+      attempt++;
+      if(attempt<3){
+        setTimeout(()=>{ inp.classList.remove('wrong'); inp.value=''; currentInput=''; },500);
+      } else {
+        hardQuestions.push(questions[qIndex].q.replace(' = ?',''));
+        const expl=questions[qIndex].q.replace(' = ?','')+' = '+correct;
+        const ft=document.getElementById('feedbackText');
+        ft.textContent=`A helyes válasz ${correct}. (${expl})`; ft.className='feedback-text reveal';
+        lockAndAdvance(2500);
+      }
+    }
+  }
+
+  function markDot(i,cls){const d=document.getElementById('d'+i);if(d)d.classList.add(cls);}
+  function lockAndAdvance(delay){
+    locked=true;
+    setTimeout(()=>{ qIndex++; qIndex>=questions.length?showEndAnimation():loadQuestion(); },delay);
+  }
+  document.getElementById('stopBtn').addEventListener('click',()=>{locked=true;showScreen('setupScreen');});
+
+  // ── END ANIMATION ─────────────────────────────────────
+  function showEndAnimation(){
+    const total=questions.length;
+    const pct=firstAttemptCorrect/total;
+    const ov=document.getElementById('endOverlay');
+    const animEl=document.getElementById('endAnim');
+    const title=document.getElementById('endTitle');
+    const sub=document.getElementById('endSub');
+    const cw=document.getElementById('confettiWrap');
+    cw.innerHTML=''; animEl.innerHTML='';
+
+    if(pct===1){
+      // PERFECT — trophy + confetti + fanfare
+      playFanfare(); vibe([50,30,50,30,100]);
+      animEl.innerHTML='<span class="end-emoji anim-trophy">🏆</span>';
+      title.textContent='Te vagy a legjobb!';
+      sub.textContent='Hibátlan menet! Szenzációs!';
+      // spawn confetti
+      const colors=['#4f6ef7','#22c55e','#f59e0b','#ef4444','#a855f7','#06b6d4'];
+      for(let i=0;i<28;i++){
+        const c=document.createElement('div');
+        c.className='confetti-piece';
+        c.style.cssText=`left:${Math.random()*100}%;background:${colors[i%colors.length]};animation-delay:${Math.random()*1.2}s;animation-duration:${0.9+Math.random()*0.6}s;transform:rotate(${Math.random()*360}deg)`;
+        cw.appendChild(c);
+      }
+    } else if(pct>=0.7){
+      // PODIUM — good result
+      playCorrect(); vibe([40,20,40]);
+      animEl.innerHTML=`
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+          <div style="font-size:2.5rem">🥇🥈🥉</div>
+          <div class="podium">
+            <div class="pod pod2" style="transform:scaleY(0)"></div>
+            <div class="pod pod1" style="transform:scaleY(0)"></div>
+            <div class="pod pod3" style="transform:scaleY(0)"></div>
+          </div>
+          <div class="pod-labels"><span>2.</span><span>1.</span><span>3.</span></div>
+        </div>`;
+      title.textContent='Jó volt! Folytasd!';
+      sub.textContent=`${firstAttemptCorrect} helyes az első próbálkozásra!`;
+    } else {
+      // HURDLES — needs practice
+      animEl.innerHTML=`
+        <div class="hurdle-scene">
+          <div class="ground"></div>
+          <div class="hurdle" style="left:60px"></div>
+          <div class="hurdle" style="left:140px"></div>
+          <div class="hurdle" style="left:220px"></div>
+          <div class="runner">🏃</div>
+        </div>`;
+      title.textContent='Semmi gond!';
+      sub.textContent='Gyakorlat teszi a mestert!';
+    }
+
+    ov.classList.add('show');
+  }
+
+  document.getElementById('endBtn').addEventListener('click',()=>{
+    document.getElementById('endOverlay').classList.remove('show');
+    showResults();
+  });
+
+  // ── RESULTS ──────────────────────────────────────────
+  function showResults(){
+    const total=questions.length;
+    document.getElementById('scoreBig').textContent=`${firstAttemptCorrect} / ${total}`;
+    document.getElementById('scoreLabel').textContent='helyes volt az első próbálkozásra';
+    const opNames={add:'Összeadás',sub:'Kivonás',mul:'Szorzás',div:'Osztás',mixed:'Vegyes',table:`${tableNum}-es szorzótábla`};
+    const modeNames={alap:'Alap',haladó:'Haladó',erős:'Erős'};
+    document.getElementById('resultMeta').textContent=`${modeNames[mode]} · ${opNames[op]||''}`;
+    if(hardQuestions.length){
+      const ri2=document.getElementById('retryItems');
+      ri2.innerHTML='';
+      hardQuestions.forEach(q=>{const s=document.createElement('span');s.textContent=q;ri2.appendChild(s);});
+      document.getElementById('retryList').style.display='block';
+    } else { document.getElementById('retryList').style.display='none'; }
+    showScreen('resultsScreen');
+  }
+
+  document.getElementById('restartBtn').addEventListener('click',()=>{ document.getElementById('retryList').style.display='none'; showScreen('setupScreen'); });
+
+  function showScreen(id){
+    document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+})();
+</script>
+</body>
+</html>
